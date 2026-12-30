@@ -1,5 +1,5 @@
 import { api, clock, hours, dateLabel } from './booking.js'
-import { studioData } from './rooms.js?v=7560cb2a'
+import { createEditor } from './editor.js?v=af1f505a'
 
 const find = selector => document.querySelector(selector)
 const login = find('#login')
@@ -12,15 +12,30 @@ const list = find('#slots')
 const field = name => block.elements.namedItem(name)
 let schedule
 
-for (const type of Object.values(studioData)) {
-  for (const { name } of type.rooms) field('room').add(new Option(name, name))
+const tabs = find('#tabs')
+const editor = createEditor(run)
+let view = 'portal'
+
+async function showView(next) {
+  view = next
+  for (const button of tabs.children) button.setAttribute('aria-pressed', button.dataset.view === view)
+  portal.hidden = view !== 'portal'
+  find('#editor').hidden = view !== 'editor'
+  if (view === 'editor') await editor.open()
+}
+for (const button of tabs.children) {
+  button.onclick = () => run(button, () => {
+    if (button.dataset.view === 'editor') return showView('editor')
+    view = 'portal'
+    return refresh()
+  })
 }
 hours(field('start'), 8, 23)
 field('start').onchange = () => hours(field('end'), Number(field('start').value) + 1, 24)
 field('start').onchange()
 
 function showLogin() {
-  portal.hidden = logout.hidden = true
+  portal.hidden = logout.hidden = tabs.hidden = find('#editor').hidden = true
   login.hidden = false
   schedule = null
   list.replaceChildren()
@@ -67,10 +82,16 @@ function renderSchedule() {
 async function refresh() {
   schedule = await api('admin')
   login.hidden = true
-  portal.hidden = logout.hidden = false
+  logout.hidden = tabs.hidden = false
+  await showView(view)
+  const room = field('room').value
+  field('room').replaceChildren(...schedule.rooms.map(({ id, name }) => new Option(name, id)))
+  if (schedule.rooms.some(({ id }) => id === room)) field('room').value = room
   field('date').min = schedule.today
   if (!field('date').value) field('date').value = schedule.today
   find('#email-status').hidden = schedule.emailReady
+  find('#email-status').textContent = 'Payment emails are not being sent yet. Missing or invalid settings in Vercel: ' +
+    schedule.emailProblems.join(', ') + '.'
   renderSchedule()
 }
 
@@ -111,7 +132,9 @@ submit(block, async data => {
 filter.onchange = renderSchedule
 find('#refresh').onclick = () => run(find('#refresh'), refresh)
 logout.onclick = () => run(logout, async () => {
+  if (!editor.canLeave()) return
   await api('logout', {})
+  editor.reset()
   showLogin()
 })
 refresh().catch(error => {

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Studio admin — Pinnacle Studios</title>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=e482bd97">
+  <link rel="stylesheet" href="styles.css?v=4f975aeb">
 </head>
 <body class="admin">
   <header class="booking-head">
-    <a href="/" class="wordmark booking-logo"><img src="assets/pinnacle.png" alt="Pinnacle Studios home" width="1431" height="1099"></a>
+    <a href="/" class="wordmark booking-logo"><img src="assets/pinnacle.png" srcset="assets/pinnacle-small.webp 450w, assets/pinnacle.png 1431w" sizes="150px" alt="Pinnacle Studios home" width="1431" height="1099"></a>
     <a href="/">VIEW SITE ↗</a>
     <button id="logout" class="link-button" hidden>LOG OUT</button>
   </header>
@@ -19,9 +19,23 @@
       <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
       <button class="button button-dark">LOG IN</button>
     </form>
+    <nav id="tabs" class="admin-tabs" aria-label="Admin sections" hidden>
+      <button type="button" data-view="portal">SCHEDULE</button>
+      <button type="button" data-view="editor">EDIT WEBSITE</button>
+    </nav>
+    <section id="editor" hidden>
+      <h1>EDIT WEBSITE</h1>
+      <p id="editor-setup" hidden>Saving is switched off until the content migration has been run in Supabase.</p>
+      <div class="edit-bar">
+        <button type="button" class="button button-dark" id="save">SAVE CHANGES</button>
+        <p id="editor-status" role="status"></p>
+        <label>Load an earlier version<select id="history"></select></label>
+      </div>
+      <div id="fields"></div>
+    </section>
     <section id="portal" hidden>
       <h1>STUDIO SCHEDULE</h1>
-      <p id="email-status" hidden>Payment emails are queued until the studio’s bank and email settings are configured on the server.</p>
+      <p id="email-status" hidden></p>
       <form id="block">
         <label>Room<select name="room"></select></label>
         <label>Date<input name="date" type="date" required></label>
@@ -38,6 +52,6 @@
     </section>
     <p id="notice" role="status"></p>
   </main>
-  <script type="module" src="admin.js?v=11796a0e"></script>
+  <script type="module" src="admin.js?v=0b4a451b"></script>
 </body>
 </html>

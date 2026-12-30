@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 const folder = process.env.PINNACLE_DATA || join(homedir(), '.pinnacle-studios')
 mkdirSync(folder, { recursive: true, mode: 0o700 })
+export const uploads = join(folder, 'uploads')
+mkdirSync(uploads, { recursive: true })
 const secretFile = join(folder, 'admin-password')
 if (!process.env.ADMIN_PASSWORD && !existsSync(secretFile)) {
   writeFileSync(secretFile, randomBytes(18).toString('base64url') + '\n', { mode: 0o600, flag: 'wx' })
@@ -22,6 +24,9 @@ db.exec(`
     start INTEGER NOT NULL, end INTEGER NOT NULL, status TEXT NOT NULL,
     name TEXT, email TEXT, delivery TEXT,
     CHECK (start >= 8 AND end <= 24 AND start < end)
+  );
+  CREATE TABLE IF NOT EXISTS content (
+    version INTEGER PRIMARY KEY, data TEXT NOT NULL, saved_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS schedule ON slots(date, room, start);
   UPDATE slots SET delivery = 'failed' WHERE delivery = 'sending';
@@ -56,5 +61,24 @@ export const store = {
   failLogin(ip) { attempts.get(ip).push(Date.now()) },
   createSession(token, expires) { sessions.set(token, Date.parse(expires)) },
   validSession(token) { return sessions.get(token) > Date.now() },
-  logout(token) { sessions.delete(token) }
+  logout(token) { sessions.delete(token) },
+  content() {
+    const row = db.prepare('SELECT version,data FROM content ORDER BY version DESC LIMIT 1').get()
+    return { ready: true, version: row?.version ?? 0, data: row && JSON.parse(row.data) }
+  },
+  contentHistory() {
+    return db.prepare('SELECT version,saved_at FROM content ORDER BY version DESC LIMIT 30').all()
+  },
+  contentVersion(version) {
+    const row = db.prepare('SELECT data FROM content WHERE version=?').get(version)
+    return row && JSON.parse(row.data)
+  },
+  saveContent(version, data) {
+    return db.prepare('INSERT OR IGNORE INTO content (version,data,saved_at) VALUES (?,?,?)')
+      .run(version, JSON.stringify(data), new Date().toISOString()).changes
+  },
+  saveImage(name, type, bytes) {
+    writeFileSync(join(uploads, name), bytes, { flag: 'wx' })
+    return 'uploads/' + name
+  }
 }

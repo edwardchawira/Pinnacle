@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
-import { extname } from 'node:path'
+import { extname, join } from 'node:path'
 import { createApi } from './booking-api.js'
 
 const database = process.env.SUPABASE_URL || process.env.SUPABASE_SECRET_KEY
@@ -8,7 +8,7 @@ const database = process.env.SUPABASE_URL || process.env.SUPABASE_SECRET_KEY
   : await import('./local-store.js')
 const handleApi = createApi(database.store, process.env.ADMIN_PASSWORD || database.password)
 
-const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpeg': 'image/jpeg' }
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('X-Frame-Options', 'DENY')
@@ -19,11 +19,12 @@ const server = createServer(async (req, res) => {
       return handleApi(req, res)
     }
     const path = url.pathname === '/' ? '/index.html' : url.pathname === '/admin' ? '/admin.html' : url.pathname
-    if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:assets\/)?[a-z0-9-]+\.(?:html|css|js|jpeg|png)$/.test(path)) {
+    const upload = database.uploads && path.match(/^\/uploads\/([\w-]+\.(?:jpeg|png|webp))$/)?.[1]
+    if (!upload && !['GET', 'HEAD'].includes(req.method) || !upload && !/^\/(?:assets\/)?[a-z0-9-]+\.(?:html|css|js|jpeg|png|webp)$/.test(path)) {
       res.writeHead(404).end()
       return
     }
-    const content = await readFile(new URL('./dist' + path, import.meta.url))
+    const content = await readFile(upload ? join(database.uploads, upload) : new URL('./dist' + path, import.meta.url))
     res.setHeader('Content-Type', types[extname(path)])
     res.end(content)
   } catch (error) {
