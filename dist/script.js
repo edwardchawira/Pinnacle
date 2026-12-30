@@ -1,17 +1,143 @@
-const studioData={
- rehearsal:{name:'Band practice spaces',description:'A private, punchy-sounding room where your group can tighten the set, test new ideas and play at the volume the music deserves.',kit:['Stage-ready drum setup','Dedicated guitar and bass rigs','Vocal system with multiple microphones'],rooms:[['The Engine Room','Best for trios and compact bands','£22/hour'],['The Assembly Room','Extra floor space for larger line-ups','£28/hour']]},
- dj:{name:'Mixing booths',description:'Spend focused time behind a responsive booth, move freely between tracks and hear every transition through powerful room monitoring.',kit:['Pair of Pioneer CDJ-3000 players','Pioneer DJM-A9 four-channel mixer','Full-range booth sound system'],rooms:[['The Booth','A focused two-deck workspace','£18/hour'],['The Four','An expanded four-deck workspace','£24/hour']]},
- recording:{name:'Sound capture suites',description:'Record vocals, instruments or production sessions in an acoustically controlled suite designed to keep attention on the performance.',kit:['Detailed studio condenser microphone','Low-latency interface and reference speakers','Separate acoustically treated vocal area'],rooms:[['The Vocal Suite','For vocals, writing and production','£32/hour'],['The Live Suite','For instruments and ensemble takes','£45/hour']]},
- podcast:{name:'Conversation suites',description:'Settle in, press record and concentrate on the story. The room is arranged for natural conversation and clear, consistent voices.',kit:['Four close-talk broadcast microphones','Individual monitoring for every speaker','Optional dual-camera recording layout'],rooms:[['The Roundtable','A comfortable setup for four voices','£26/hour'],['The Broadcast Suite','More space for guests and video','£38/hour']]}
-};
-let activeType='rehearsal';
-const today=new Date(); today.setDate(today.getDate()+1); document.querySelector('#date').value=today.toISOString().split('T')[0]; document.querySelector('#date').min=new Date().toISOString().split('T')[0];
-const renderRooms=()=>{const d=studioData[activeType];document.querySelector('#room-name').textContent=d.name;document.querySelector('#room-description').textContent=d.description;document.querySelector('#room-kit').innerHTML=d.kit.map(x=>`<li>${x}</li>`).join('');document.querySelector('#availability-copy').textContent=`${d.rooms.length} SLOTS AVAILABLE`;document.querySelector('#room-results').innerHTML=d.rooms.map((r,i)=>`<article class="room-card"><div class="room-art ${activeType}" role="img" aria-label="${r[0]}"></div><div class="room-card-copy"><h3>${r[0]}</h3><p>${r[1]}</p><strong>${r[2]}</strong></div><button type="button" class="select-room" data-room="${i}">SELECT</button></article>`).join('')};
-document.querySelectorAll('.booking-tabs button').forEach(btn=>btn.addEventListener('click',()=>{activeType=btn.dataset.type;document.querySelectorAll('.booking-tabs button').forEach(b=>b.classList.toggle('active',b===btn));renderRooms()}));
-document.querySelectorAll('[data-book-type]').forEach(btn=>btn.addEventListener('click',()=>{activeType=btn.dataset.bookType;document.querySelectorAll('.booking-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.type===activeType));renderRooms();location.hash='book'}));
-document.querySelector('#room-results').addEventListener('click',e=>{const btn=e.target.closest('.select-room');if(!btn)return;const room=studioData[activeType].rooms[+btn.dataset.room];const date=new Date(document.querySelector('#date').value+'T12:00:00');const pretty=date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});const duration=+document.querySelector('#duration').value;const price=Number(room[2].match(/\d+/)[0])*duration;document.querySelector('#confirm-content').innerHTML=`<div class="confirmation"><p class="eyebrow">YOUR SESSION</p><h3>${room[0]}</h3><dl><dt>Date</dt><dd>${pretty}</dd><dt>Time</dt><dd>${document.querySelector('#time').value}</dd><dt>Duration</dt><dd>${duration} hour${duration>1?'s':''}</dd><dt>Total</dt><dd>£${price}</dd></dl><button class="button button-dark" id="confirm-booking">CONFIRM BOOKING</button></div>`;document.querySelector('#confirm-dialog').showModal()});
-document.querySelector('#confirm-dialog').addEventListener('click',e=>{if(e.target.id==='confirm-booking'){e.preventDefault();e.target.textContent='BOOKING HELD — CHECK YOUR EMAIL';e.target.style.background='#c8ef32';e.target.style.color='#111'}});
-document.querySelectorAll('[data-modal="login"]').forEach(b=>b.addEventListener('click',()=>document.querySelector('#login-dialog').showModal()));
-document.querySelectorAll('.dialog-close').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
-const menu=document.querySelector('.main-nav');document.querySelector('.menu-toggle').addEventListener('click',e=>{menu.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',menu.classList.contains('open'))});menu.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>menu.classList.remove('open')));
-renderRooms();
+import { studioData, sessionPrice } from './rooms.js?v=7560cb2a'
+import { api, clock, dateLabel, hours } from './booking.js'
+
+const find = selector => document.querySelector(selector)
+const date = find('#date')
+const time = find('#time')
+const duration = find('#duration')
+const results = find('#room-results')
+const availability = find('#availability-copy')
+const dialog = find('#confirm-dialog')
+const request = find('#request')
+const status = find('#result')
+let activeType = 'rehearsal'
+let selected
+let search = 0
+
+const london = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/London' })
+date.min = london
+date.value = new Date(Date.parse(london) + 86400000).toISOString().slice(0, 10)
+hours(time, 8, 21)
+time.value = 10
+
+async function renderRooms() {
+  const version = ++search
+  const type = studioData[activeType]
+  find('#room-name').textContent = type.name
+  find('#room-description').textContent = type.description
+  find('#room-kit').innerHTML = type.kit.map(item => `<li>${item}</li>`).join('')
+  const current = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/London' })
+  const first = date.value === current.slice(0, 10) ? Math.max(8, Number(current.slice(11, 13)) + 1) : 8
+  hours(time, first, 24 - Number(duration.value))
+  results.replaceChildren()
+  if (!date.validity.valid || !time.value) {
+    availability.textContent = 'CHOOSE ANOTHER DATE OR DURATION'
+    return
+  }
+  availability.textContent = 'CHECKING AVAILABILITY'
+  const start = Number(time.value)
+  const end = start + Number(duration.value)
+  try {
+    const { slots } = await api('availability?date=' + date.value)
+    if (version !== search) return
+    let count = 0
+    results.innerHTML = type.rooms.map(({ name, description, rate, packagePrice, session }, index) => {
+      const price = packagePrice ? `£${packagePrice} for ${session}`
+        : `£${rate}/hour${activeType === 'recording' ? ' · 2-hour minimum' : ''}`
+      const busy = slots.some(slot => slot.room === name && slot.start < end && slot.end > start)
+      if (!busy) count++
+      return `<article class="room-card">
+        <div class="room-art ${activeType}" role="img" aria-label="${name}"></div>
+        <div class="room-card-copy"><h3>${name}</h3><p>${description || session}</p><strong>${price}</strong></div>
+        <button type="button" class="select-room" data-room="${index}" ${busy ? 'disabled' : ''}>${busy ? 'UNAVAILABLE' : 'SELECT'}</button>
+      </article>`
+    }).join('')
+    availability.textContent = count + (count === 1 ? ' ROOM AVAILABLE' : ' ROOMS AVAILABLE')
+  } catch (error) {
+    if (version !== search) return
+    availability.textContent = error.status === 503
+      ? 'Online bookings are temporarily unavailable. Email info@pinnaclessa.co.uk to enquire.'
+      : 'Could not check availability. Please refresh.'
+  }
+}
+
+function chooseType(type) {
+  activeType = type
+  const previous = Number(duration.value) || 3
+  const options = studioData[type].durations
+  duration.replaceChildren(...options.map(hours => new Option(
+    hours === 1 ? '1 hour' : hours + ' hours', hours
+  )))
+  duration.value = options.includes(previous) ? previous : options[0]
+  duration.disabled = options.length === 1
+  document.querySelectorAll('.booking-tabs button').forEach(button => {
+    const active = button.dataset.type === type
+    button.classList.toggle('active', active)
+    button.setAttribute('aria-selected', active)
+  })
+  renderRooms()
+}
+document.querySelectorAll('.booking-tabs button').forEach(button => {
+  button.onclick = () => chooseType(button.dataset.type)
+})
+document.querySelectorAll('[data-book-type]').forEach(button => {
+  button.onclick = () => {
+    chooseType(button.dataset.bookType)
+    location.hash = 'book'
+  }
+})
+find('#booking-form').onsubmit = event => event.preventDefault()
+for (const input of [date, time, duration]) input.onchange = renderRooms
+results.onclick = event => {
+  const button = event.target.closest('.select-room')
+  if (!button || button.disabled) return
+  const choice = studioData[activeType].rooms[button.dataset.room]
+  const room = choice.name
+  const start = Number(time.value)
+  const end = start + Number(duration.value)
+  selected = { room, start, end, date: date.value }
+  find('#chosen-room').textContent = room
+  const total = sessionPrice(choice, end - start)
+  const session = choice.session
+  find('#summary').innerHTML = `<dt>Date</dt><dd>${dateLabel(date.value)}</dd>
+    ${session ? `<dt>Session</dt><dd>${session}</dd>` : ''}
+    <dt>Time</dt><dd>${clock(start)}–${clock(end)}</dd><dt>Total</dt><dd>£${total}</dd>`
+  request.hidden = false
+  status.textContent = ''
+  dialog.showModal()
+}
+request.onsubmit = async event => {
+  event.preventDefault()
+  const button = request.querySelector('button')
+  button.disabled = true
+  find('.dialog-close').disabled = true
+  status.textContent = 'Saving your request…'
+  try {
+    const result = await api('book', { ...selected, ...Object.fromEntries(new FormData(request)) })
+    request.hidden = true
+    status.textContent = 'Booking request ' + result.id + ' received. ' + (result.delivery === 'sent'
+      ? 'Check your email for bank transfer instructions.'
+      : 'Your payment email is pending. The studio will need to send it before you pay.')
+    renderRooms()
+  } catch (error) {
+    status.textContent = error.message
+    if (error.status === 409) renderRooms()
+  } finally {
+    button.disabled = false
+    find('.dialog-close').disabled = false
+  }
+}
+find('.dialog-close').onclick = () => dialog.close()
+dialog.oncancel = event => {
+  if (request.querySelector('button').disabled) event.preventDefault()
+}
+const menu = find('.main-nav')
+const toggle = find('.menu-toggle')
+toggle.onclick = () => toggle.setAttribute('aria-expanded', menu.classList.toggle('open'))
+menu.querySelectorAll('a').forEach(link => {
+  link.onclick = () => {
+    menu.classList.remove('open')
+    toggle.setAttribute('aria-expanded', 'false')
+  }
+})
+chooseType(activeType)
