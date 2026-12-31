@@ -1,5 +1,5 @@
 import { api, clock, hours, dateLabel } from './booking.js'
-import { createEditor } from './editor.js?v=af1f505a'
+import { createEditor } from './editor.js?v=d975776a'
 
 const find = selector => document.querySelector(selector)
 const login = find('#login')
@@ -58,6 +58,12 @@ function renderSchedule() {
       ? [state, slot.name, slot.email, slot.id, 'Email ' + slot.delivery].join(' · ')
       : state
     card.append(info)
+    if (slot.requirements) {
+      const requirements = document.createElement('p')
+      requirements.className = 'requirements'
+      requirements.textContent = 'Additional requirements: ' + slot.requirements
+      card.append(requirements)
+    }
     function action(label, action) {
       const button = document.createElement('button')
       button.className = 'button button-light'

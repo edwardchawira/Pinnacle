@@ -97,6 +97,8 @@ export const schema = group('Website', {
     dialogEyebrow: text('Confirmation small heading', 60),
     nameLabel: text('Name label', 60),
     emailLabel: text('Email label', 80),
+    requirementsLabel: text('Additional requirements label', 80),
+    requirementsHint: text('Example text inside the requirements box', 150, { optional: true }),
     request: text('Confirm button', 40),
     sent: lines('Message when the payment email is sent', 300),
     queued: lines('Message when the payment email is delayed', 300)
@@ -208,7 +210,8 @@ export const defaults = {
     open: 8, close: 24, heading: 'BOOK A STUDIO', eyebrow: 'CHOOSE YOUR SESSION', title: 'BOOK THE ROOM.',
     locationLabel: 'Location', location: 'Derby, Shaftesbury Street', dateLabel: 'Date', startLabel: 'Start time',
     finishLabel: 'Finish time', select: 'SELECT', unavailable: 'UNAVAILABLE', dialogEyebrow: 'YOUR SESSION',
-    nameLabel: 'Full name', emailLabel: 'Email for your payment request', request: 'REQUEST BOOKING',
+    nameLabel: 'Full name', emailLabel: 'Email for your payment request',
+    requirementsLabel: 'Additional requirements (optional)', requirementsHint: 'Equipment, setup or anything else we should know', request: 'REQUEST BOOKING',
     sent: 'Check your email for bank transfer instructions.',
     queued: 'Your payment email is pending. The studio will need to send it before you pay.'
   },

@@ -14,7 +14,7 @@
     document.documentElement.classList.add('loading')
     setTimeout(() => document.documentElement.classList.remove('loading'), 2000)
   </script>
-  <link rel="stylesheet" href="styles.css?v=a8795891">
+  <link rel="stylesheet" href="styles.css?v=2db73c99">
 </head>
 <body>
   <header class="site-header">
@@ -142,11 +142,12 @@
       <form id="request">
         <label><span data-text="booking.nameLabel">Full name</span><input name="name" autocomplete="name" required maxlength="100"></label>
         <label><span data-text="booking.emailLabel">Email for your payment request</span><input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label><span data-text="booking.requirementsLabel">Additional requirements (optional)</span><textarea name="requirements" rows="3" maxlength="1000"></textarea></label>
         <button class="button button-dark" data-text="booking.request">REQUEST BOOKING</button>
       </form>
       <p id="result" role="status"></p>
     </div>
   </dialog>
-  <script type="module" src="script.js?v=a5e26d28"></script>
+  <script type="module" src="script.js?v=5039a249"></script>
 </body>
 </html>

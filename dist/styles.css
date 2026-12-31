@@ -137,7 +137,8 @@ footer small { color: #aaa; }
   gap: .4rem;
   font-weight: 800;
 }
-#request input { min-width: 0; width: 100%; border: 2px solid #111; padding: .9rem; }
+#request input, #request textarea { min-width: 0; width: 100%; border: 2px solid #111; padding: .9rem; }
+#request textarea { font: inherit; font-weight: 400; resize: vertical; }
 #request .button { width: 100%; margin-top: 1rem; }
 @media (min-width: 1001px) and (max-width: 1150px) {
   .main-nav { gap: 1.5vw; }
@@ -282,6 +283,7 @@ button:disabled { cursor: default; opacity: .6; }
 .schedule-heading h2 { margin: 0 auto 0 0; }
 .schedule-card { border-top: 2px solid #111; padding: 1rem 0; overflow-wrap: anywhere; }
 .schedule-card h3 { margin: 0; }
+.schedule-card .requirements { white-space: pre-line; }
 .schedule-card .button { margin: .25rem .5rem .25rem 0; font-size: .8rem; }
 #notice { position: fixed; bottom: 1rem; right: 1rem; max-width: min(90vw, 440px); padding: 1rem; background: var(--lime); border: 2px solid #111; pointer-events: none; }
 @media (max-width: 850px) {
@@ -300,7 +302,7 @@ button:disabled { cursor: default; opacity: .6; }
   .confirmation h3 { font-size: 1.7rem; }
   .confirmation dl { gap: .35rem .75rem; margin: .75rem 0; }
   #request { gap: .75rem; }
-  #request input { padding: .65rem; min-height: 44px; }
+  #request input, #request textarea { padding: .65rem; min-height: 44px; }
   #request .button { margin-top: .25rem; min-height: 48px; }
 }
 

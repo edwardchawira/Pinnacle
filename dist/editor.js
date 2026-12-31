@@ -1,5 +1,5 @@
 import { api } from './booking.js'
-import { schema } from './content.js?v=5bee21b2'
+import { schema } from './content.js?v=336e1da9'
 
 const find = selector => document.querySelector(selector)
 const fields = find('#fields')

@@ -31,7 +31,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS schedule ON slots(date, room, start);
   UPDATE slots SET delivery = 'failed' WHERE delivery = 'sending';
 `)
-const fields = 'id,room,date,start,end,status,name,email,delivery'
+if (!db.prepare('PRAGMA table_info(slots)').all().some(column => column.name === 'requirements')) {
+  db.exec('ALTER TABLE slots ADD COLUMN requirements TEXT')
+}
+const fields = 'id,room,date,start,end,status,name,email,delivery,requirements'
 export const store = {
   availability(date) {
     return db.prepare("SELECT room,start,end FROM slots WHERE date=? AND status!='released'").all(date)
@@ -42,12 +45,12 @@ export const store = {
   get(id) {
     return db.prepare('SELECT ' + fields + ' FROM slots WHERE id=?').get(id)
   },
-  reserve({ id, room, date, start, end, status, name, email, delivery }) {
+  reserve({ id, room, date, start, end, status, name, email, delivery, requirements = null }) {
     return db.prepare(`
-      INSERT INTO slots (id,room,date,start,end,status,name,email,delivery)
-      SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (
+      INSERT INTO slots (id,room,date,start,end,status,name,email,delivery,requirements)
+      SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (
         SELECT 1 FROM slots WHERE room=? AND date=? AND status!='released' AND start < ? AND end > ?
-      )`).run(id, room, date, start, end, status, name, email, delivery, room, date, end, start).changes
+      )`).run(id, room, date, start, end, status, name, email, delivery, requirements, room, date, end, start).changes
   },
   update(slot, changes) {
     return db.prepare('UPDATE slots SET status=?, delivery=? WHERE id=? AND status=? AND delivery IS ?')

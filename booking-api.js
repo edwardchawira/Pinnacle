@@ -70,6 +70,7 @@ export function createApi(store, password) {
     const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour12: false })
     check(date > today() || (date === today() && start > Number(now.slice(0, 2))), 'Choose a future time.')
     const name = booking && typeof data.name === 'string' ? data.name.trim() : null
+    const requirements = booking && typeof data.requirements === 'string' ? data.requirements.replaceAll('\r', '').trim() : ''
     if (booking) {
       check(name && name.length <= 100 && !/[\r\n]/.test(name) && validEmail(data.email), 'Enter your name and a valid email address.')
       const { minHours, maxHours } = choice.service
@@ -77,10 +78,12 @@ export function createApi(store, password) {
         ? 'This session is ' + minHours + ' hours.'
         : 'Choose a session of ' + minHours + ' to ' + maxHours + ' hours.')
     }
+    check(requirements.length <= 1000, 'Keep your additional requirements to 1,000 characters.')
     const id = 'PS-' + randomBytes(5).toString('hex').toUpperCase()
 
     const slot = { id, room: choice.id, date, start, end, name, email: booking ? data.email : null,
-      status: booking ? 'pending' : 'blocked', delivery: booking ? 'queued' : null }
+      status: booking ? 'pending' : 'blocked', delivery: booking ? 'queued' : null,
+      ...(requirements && { requirements }) }
     check(await store.reserve(slot), 'This room is already held or blocked for that time.', 409)
     return slot
   }

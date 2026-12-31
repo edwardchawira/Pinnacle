@@ -1,4 +1,4 @@
-import { defaults, pounds, sessionPrice } from './content.js?v=5bee21b2'
+import { defaults, pounds, sessionPrice, withDefaults } from './content.js?v=336e1da9'
 import { api, clock, dateLabel, hours } from './booking.js'
 
 const find = selector => document.querySelector(selector)
@@ -68,6 +68,7 @@ function render(next) {
     tab.onclick = () => chooseService(item.id)
     return tab
   }))
+  request.elements.requirements.placeholder = content.booking.requirementsHint
   chooseService(service?.id)
 }
 
@@ -165,6 +166,7 @@ request.onsubmit = async event => {
   try {
     const result = await api('book', { ...selected, ...Object.fromEntries(new FormData(request)) })
     request.hidden = true
+    request.elements.requirements.value = ''
     status.textContent = 'Booking request ' + result.id + ' received. ' + content.booking[result.delivery === 'sent' ? 'sent' : 'queued']
     renderRooms()
   } catch (error) {
@@ -214,7 +216,7 @@ time.value = 10
 try {
   const saved = localStorage.getItem(storageKey)
   if (saved) {
-    show(JSON.parse(saved), saved)
+    show(withDefaults(JSON.parse(saved)), saved)
     ready()
   }
 } catch { /* Storage can be blocked or out of date. */ }
