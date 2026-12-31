@@ -58,6 +58,8 @@ function render(next) {
     card.onclick = () => {
       chooseService(item.id)
       location.hash = 'book'
+      // Setting the same hash again does not scroll.
+      find('#book').scrollIntoView()
     }
     return card
   }))
